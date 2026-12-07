@@ -2,7 +2,7 @@ use glium::{
     Program, Surface, VertexBuffer, glutin::surface::WindowSurface, implement_vertex, index::NoIndices, winit::window::Window,
 };
 
-use crate::core::{Game, objects::*};
+use crate::core::{Game, eventbus::EventBus, objects::*};
 
 use std::{cell::RefCell, rc::Rc, sync::Arc};
 
@@ -13,6 +13,7 @@ const FRAGMENT_SHADER_SRC: &'static str = include_str!("../../shaders/shader.fra
 
 #[warn(unused)]
 pub struct GraphicsEngine {
+    eventbus: Rc<RefCell<EventBus>>,
     game: Rc<RefCell<Game>>,
     window: Arc<Window>,
     display: Arc<glium::backend::glutin::Display<WindowSurface>>,
@@ -22,12 +23,13 @@ pub struct GraphicsEngine {
 }
 
 impl GraphicsEngine {
-    pub fn new(
+    pub fn new(eventbus: Rc<RefCell<EventBus>>,
         game: Rc<RefCell<Game>>,
         window: Arc<Window>,
         display: Arc<glium::backend::glutin::Display<WindowSurface>>,
     ) -> Self {
         Self {
+            eventbus,
             game,
             window: window,
             display: display,

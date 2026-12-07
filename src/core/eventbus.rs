@@ -13,6 +13,10 @@ impl<T: Any + 'static> Event for T {
     }
 }
 
+pub struct WindowResizeEvent {
+    pub new_size: [u32; 2]
+}
+
 type Callback = Box<dyn Fn(&dyn Event) + 'static>;
 
 pub struct EventBus {

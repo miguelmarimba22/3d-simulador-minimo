@@ -1,7 +1,7 @@
-pub mod graphics_engine;
-pub mod physics_engine;
-pub mod objects;
 pub mod eventbus;
+pub mod graphics_engine;
+pub mod objects;
+pub mod physics_engine;
 
 use std::{
     cell::RefCell,
@@ -21,13 +21,18 @@ use glium::{
     },
 };
 
+use eventbus::EventBus;
 use graphics_engine::GraphicsEngine;
 use nalgebra::Vector3;
 use physics_engine::PhysicsEngine;
 
-use crate::core::objects::{Camera, Mesh, Properties, Vertex};
+use crate::core::{
+    eventbus::WindowResizeEvent,
+    objects::{Camera, Mesh, Properties, Vertex},
+};
 
 pub struct App {
+    eventbus: Rc<RefCell<EventBus>>,
     game: Rc<RefCell<Game>>,
     cursor_locked: bool,
     event_loop: EventLoop<()>,
@@ -88,6 +93,7 @@ impl Scene {
 
 impl App {
     pub fn new() -> Self {
+        let eventbus = Rc::new(RefCell::new(EventBus::new()));
         let game = Rc::new(RefCell::new(Game::new()));
         let event_loop = winit::event_loop::EventLoop::builder().build().unwrap();
 
@@ -98,11 +104,13 @@ impl App {
         let arc_w = Arc::new(window);
         let arc_d = Arc::new(display);
 
-        let graphics_engine = GraphicsEngine::new(game.clone(), arc_w.clone(), arc_d.clone());
+        let graphics_engine =
+            GraphicsEngine::new(eventbus.clone(), game.clone(), arc_w.clone(), arc_d.clone());
 
-        let physics_engine = PhysicsEngine::new(game.clone());
+        let physics_engine = PhysicsEngine::new(eventbus.clone(), game.clone());
 
         Self {
+            eventbus,
             game,
             cursor_locked: false,
             event_loop,
@@ -114,17 +122,22 @@ impl App {
     }
 
     pub fn init(&mut self) {
-        let mut game_guard = self.game.borrow_mut();
-        let game = &mut game_guard;
+        let game = Rc::clone(&self.game);
 
-        game.camera.resize([
+        let mut eventbus = self.eventbus.borrow_mut();
+
+        let game_event = Rc::clone(&game);
+
+        self.game.borrow_mut().scene.init([
             self.window.inner_size().width,
             self.window.inner_size().height,
         ]);
-        game.scene.init([
-            self.window.inner_size().width,
-            self.window.inner_size().height,
-        ]);
+
+        eventbus.subscribe(move |e: &eventbus::WindowResizeEvent| {
+            let mut game = game_event.borrow_mut();
+            game.camera.resize([e.new_size[0], e.new_size[1]]);
+            game.scene.resize([e.new_size[0], e.new_size[1]]);
+        });
 
         self.graphics_engine.init();
 
@@ -290,7 +303,7 @@ impl App {
             mesh,
         );
 
-        game.scene.put_obj_in_scene(obj);
+        game.borrow_mut().scene.put_obj_in_scene(obj);
     }
 
     pub fn loop_game(mut self) {
@@ -308,9 +321,12 @@ impl App {
                         self.graphics_engine.tick();
                     }
                     WindowEvent::Resized(new_size) => {
-                        let mut game = self.game.borrow_mut();
-                        game.camera.resize([new_size.width, new_size.height]);
-                        game.scene.resize([new_size.width, new_size.height]);
+                        self.eventbus.borrow_mut().publish(WindowResizeEvent {
+                            new_size: [
+                                self.window.inner_size().width,
+                                self.window.inner_size().height,
+                            ],
+                        });
                     }
                     WindowEvent::MouseInput {
                         state: ElementState::Pressed,
@@ -339,6 +355,7 @@ impl App {
                     }
                 }
                 Event::AboutToWait => {
+                    self.eventbus.borrow_mut().process();
                     let current_time = Instant::now();
                     let mut frame_time = current_time - previous_time;
                     previous_time = current_time;

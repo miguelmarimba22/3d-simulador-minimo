@@ -1,14 +1,16 @@
 use std::{cell::RefCell, rc::Rc, sync::{Arc, Mutex}};
 
-use crate::core::Game;
+use crate::core::{Game, eventbus::EventBus};
 
 pub struct PhysicsEngine {
+    eventbus: Rc<RefCell<EventBus>>,
     game: Rc<RefCell<Game>>
 }
 
 impl PhysicsEngine {
-    pub fn new(game: Rc<RefCell<Game>>) -> Self {
+    pub fn new(eventbus: Rc<RefCell<EventBus>>, game: Rc<RefCell<Game>>) -> Self {
         Self {
+            eventbus,
             game
         }
     }
