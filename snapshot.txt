@@ -1,0 +1,647 @@
+=== ./src/core/physics_engine.rs ===
+use std::{cell::RefCell, rc::Rc, sync::{Arc, Mutex}};
+
+use crate::core::Game;
+
+pub struct PhysicsEngine {
+    game: Rc<RefCell<Game>>
+}
+
+impl PhysicsEngine {
+    pub fn new(game: Rc<RefCell<Game>>) -> Self {
+        Self {
+            game
+        }
+    }
+
+    pub fn update(&self, dt: f64) {
+        let mut game = self.game.borrow_mut();
+        let camera = &mut game.camera;
+        camera.properties.velocity += camera.properties.acceleration * dt;
+        camera.properties.position += camera.properties.velocity * dt;
+
+        camera.properties.angular_velocity += camera.properties.angular_acceleration * dt;
+        camera.properties.rotation += camera.properties.angular_velocity * dt;
+        for obj in &mut game.scene.objects {
+            obj.properties.velocity += obj.properties.acceleration * dt;
+            obj.properties.position += obj.properties.velocity * dt;
+
+            obj.properties.angular_velocity += obj.properties.angular_acceleration * dt;
+            obj.properties.rotation += obj.properties.angular_velocity * dt;
+        }
+    }
+}
+=== ./src/core/objects.rs ===
+use std::sync::Arc;
+
+use glium::{VertexBuffer, glutin::surface::WindowSurface, index::NoIndices};
+use nalgebra::*;
+
+#[derive(Copy, Clone)]
+pub struct Vertex {
+    pub position: [f32; 3],
+    pub color: [f32; 4],
+}
+
+pub struct Properties {
+    pub position: Vector3<f64>,
+    pub velocity: Vector3<f64>,
+    pub acceleration: Vector3<f64>,
+
+    pub rotation: Vector3<f64>,
+    pub angular_velocity: Vector3<f64>,
+    pub angular_acceleration: Vector3<f64>,
+
+    pub size: f64
+}
+
+impl Default for Properties {
+    fn default() -> Self {
+        Self {
+            position: Vector3::zeros(),
+            velocity: Vector3::zeros(),
+            acceleration: Vector3::zeros(),
+            rotation: Vector3::zeros(),
+            angular_velocity: Vector3::zeros(),
+            angular_acceleration: Vector3::zeros(),
+            size: 1.0,
+        }
+    }
+}
+
+pub struct Mesh {
+    pub vertices: Vec<Vertex>,
+    pub vertex_buffer: Option<VertexBuffer<Vertex>>,
+    pub indices: Option<NoIndices>,
+}
+
+pub struct Camera {
+    pub yaw: f32,
+    pub pitch: f32,
+    pub fov: f32,
+    pub aspect: f32,
+    pub near: f32,
+    pub far: f32,
+    pub properties: Properties,
+}
+
+impl Camera {   
+    pub fn new(prop: Properties) -> Self {
+        Self {
+            yaw: 0.0,
+            pitch: 0.0,
+            fov: 70.0_f32.to_radians(),
+            aspect: 0.0,
+            near: 0.1,
+            far: 1000.0,
+            properties: prop,
+        }
+    }
+
+    pub fn forward(&self) -> Vector3<f32> {
+        Vector3::new(
+            -self.yaw.sin() * self.pitch.cos(),
+            self.pitch.sin(),
+            -self.yaw.cos() * self.pitch.cos()
+        ).normalize()
+    }
+
+    pub fn right(&self) -> Vector3<f32> {
+        self.forward().cross(&Vector3::y()).normalize()
+    }
+
+    pub fn rotate(&mut self, delta_yaw: f32, delta_pitch: f32) {
+        self.yaw += delta_yaw;
+        let max_pitch = 89.0_f32.to_radians();
+        self.pitch = (self.pitch + delta_pitch).clamp(-max_pitch, max_pitch);
+    }
+
+    pub fn calculate_view_matrix(&self) -> Matrix4<f32> {
+        let target = self.properties.position.cast::<f32>() + self.forward();
+        Isometry3::look_at_rh(
+            &Point3::from(self.properties.position.cast::<f32>()),
+            &Point3::from(target),
+            &Vector3::y()
+        ).to_homogeneous()
+    }
+
+    pub fn calculate_projmatrix(&self) -> Matrix4<f32> {
+        Perspective3::<f32>::new(self.aspect, self.fov, self.near, self.far).into_inner()
+    }
+
+    pub fn resize(&mut self, new_size: [u32; 2]) {
+        self.aspect = new_size[0] as f32 / new_size[1] as f32;
+    }
+}
+
+pub struct Object {
+    pub properties: Properties,
+    pub mesh: Mesh,
+}
+
+impl Mesh {
+    pub fn new(vertices: Vec<Vertex>) -> Self {
+        Self {
+            vertices: vertices,
+            vertex_buffer: None,
+            indices: None,
+        }
+    }
+
+    pub fn create_vertexbuffer(
+        &mut self,
+        display: &Arc<glium::backend::glutin::Display<WindowSurface>>,
+    ) {
+        if self.vertex_buffer.is_none() {
+            self.vertex_buffer =
+                Some(glium::VertexBuffer::new(&*display.as_ref(), &self.vertices).unwrap());
+        }
+
+        if self.indices.is_none() {
+            self.indices = Some(glium::index::NoIndices(
+                glium::index::PrimitiveType::TrianglesList,
+            ));
+        }
+    }
+}
+
+impl Object {
+    pub fn new(properties: Properties, mesh: Mesh) -> Box<Self> {
+        Box::new(Self { properties, mesh })
+    }
+
+    pub fn calculate_modelmatrix(&self) -> Matrix4<f32> {
+        Similarity3::new(self.properties.position.cast::<f32>(), UnitQuaternion::from_euler_angles(self.properties.rotation.x as f32, self.properties.rotation.y as f32, self.properties.rotation.z as f32).scaled_axis(), self.properties.size as f32).to_homogeneous()
+    }
+}
+
+=== ./src/core/graphics_engine.rs ===
+use glium::{
+    Program, Surface, glutin::surface::WindowSurface, implement_vertex, winit::window::Window,
+};
+
+use crate::core::{Game, objects::*};
+
+use std::{
+    cell::RefCell,
+    rc::Rc,
+    sync::Arc,
+};
+
+implement_vertex!(Vertex, position, color);
+
+const VERTEX_SHADER_SRC: &'static str = include_str!("../../shaders/shader.vert");
+const FRAGMENT_SHADER_SRC: &'static str = include_str!("../../shaders/shader.frag");
+
+#[warn(unused)]
+pub struct GraphicsEngine {
+    game: Rc<RefCell<Game>>,
+    window: Arc<Window>,
+    display: Arc<glium::backend::glutin::Display<WindowSurface>>,
+    program: Option<Program>,
+}
+
+impl GraphicsEngine {
+    pub fn new(
+        game: Rc<RefCell<Game>>,
+        window: Arc<Window>,
+        display: Arc<glium::backend::glutin::Display<WindowSurface>>,
+    ) -> Self {
+        Self {
+            game,
+            window: window,
+            display: display,
+            program: None,
+        }
+    }
+
+    pub fn init(&mut self) {
+        self.program = Some(
+            glium::Program::from_source(
+                &*self.display,
+                VERTEX_SHADER_SRC,
+                FRAGMENT_SHADER_SRC,
+                None,
+            )
+            .unwrap(),
+        );
+    }
+
+    pub fn tick(&self) {
+        let mut target = self.display.draw();
+        target.clear_color_and_depth((0.0, 0.0, 0.0, 1.0), 1.0);
+
+        if let Some(prog) = &self.program {
+            let mut game = self.game.borrow_mut();
+            let view_mat: [[f32; 4]; 4] = game.camera.calculate_view_matrix().into();
+            let proj_mat: [[f32; 4]; 4] = game.camera.calculate_projmatrix().into();
+
+            for obj in &mut game.scene.objects {
+                let model_mat: [[f32; 4]; 4] = obj.calculate_modelmatrix().into();
+                let uniforms = glium::uniform! {
+                    model: model_mat,
+                    view: view_mat,
+                    proj: proj_mat
+                };
+
+                if obj.mesh.vertex_buffer.is_none() {
+                    obj.mesh.create_vertexbuffer(&self.display);
+                }
+
+                if let (Some(vb), Some(idx)) = (&obj.mesh.vertex_buffer, &obj.mesh.indices) {
+                    let params = glium::DrawParameters {
+                        depth: glium::Depth {
+                            test: glium::draw_parameters::DepthTest::IfLess,
+                            write: true,
+                            ..Default::default()
+                        },
+                        ..Default::default()
+                    };
+                    target.draw(vb, idx, prog, &uniforms, &params).unwrap();
+                }
+            }
+        }
+
+        target.finish().unwrap();
+    }
+}
+
+=== ./src/core.rs ===
+pub mod graphics_engine;
+pub mod physics_engine;
+pub mod objects;
+
+use std::{
+    cell::RefCell,
+    rc::Rc,
+    sync::Arc,
+    time::{Duration, Instant},
+    vec,
+};
+
+use glium::{
+    glutin::surface::WindowSurface,
+    winit::{
+        self,
+        event::{DeviceEvent, ElementState, Event, MouseButton, WindowEvent},
+        event_loop::EventLoop,
+        window::{CursorGrabMode, Window},
+    },
+};
+
+use graphics_engine::GraphicsEngine;
+use nalgebra::Vector3;
+use physics_engine::PhysicsEngine;
+
+use crate::core::objects::{Camera, Mesh, Properties, Vertex};
+
+pub struct App {
+    game: Rc<RefCell<Game>>,
+    cursor_locked: bool,
+    event_loop: EventLoop<()>,
+    window: Arc<Window>,
+    display: Arc<glium::backend::glutin::Display<WindowSurface>>,
+    graphics_engine: graphics_engine::GraphicsEngine,
+    physics_engine: physics_engine::PhysicsEngine,
+}
+pub struct Game {
+    pub camera: Camera,
+    pub scene: Scene,
+}
+
+pub struct Scene {
+    pub size: [u32; 2],
+    pub objects: Vec<Box<objects::Object>>,
+}
+
+impl Game {
+    fn new() -> Self {
+        Self {
+            camera: Camera::new(Properties {
+                position: Vector3::new(0.0, 0.0, 5.0),
+                velocity: Vector3::zeros(),
+                acceleration: Vector3::zeros(),
+
+                rotation: Vector3::zeros(),
+                angular_velocity: Vector3::zeros(),
+                angular_acceleration: Vector3::zeros(),
+
+                size: 1.0,
+            }),
+            scene: Scene::new(),
+        }
+    }
+}
+
+impl Scene {
+    fn new() -> Self {
+        Self {
+            size: [0, 0],
+            objects: vec![],
+        }
+    }
+
+    fn init(&mut self, new_size: [u32; 2]) {
+        self.size = new_size.clone();
+    }
+
+    fn put_obj_in_scene(&mut self, obj: Box<objects::Object>) {
+        self.objects.push(obj);
+    }
+
+    fn resize(&mut self, new_size: [u32; 2]) {
+        self.size = new_size.clone();
+    }
+}
+
+impl App {
+    pub fn new() -> Self {
+        let game = Rc::new(RefCell::new(Game::new()));
+        let event_loop = winit::event_loop::EventLoop::builder().build().unwrap();
+
+        let (window, display) = glium::backend::glutin::SimpleWindowBuilder::new()
+            .with_title("Simulador em Rust")
+            .build(&event_loop);
+
+        let arc_w = Arc::new(window);
+        let arc_d = Arc::new(display);
+
+        let graphics_engine = GraphicsEngine::new(game.clone(), arc_w.clone(), arc_d.clone());
+
+        let physics_engine = PhysicsEngine::new(game.clone());
+
+        Self {
+            game,
+            cursor_locked: false,
+            event_loop,
+            window: arc_w,
+            display: arc_d,
+            graphics_engine,
+            physics_engine,
+        }
+    }
+
+    pub fn init(&mut self) {
+        let mut game_guard = self.game.borrow_mut();
+        let game = &mut game_guard;
+
+        game.camera.resize([
+            self.window.inner_size().width,
+            self.window.inner_size().height,
+        ]);
+        game.scene.init([
+            self.window.inner_size().width,
+            self.window.inner_size().height,
+        ]);
+
+        self.graphics_engine.init();
+
+        let mesh = Mesh::new(vec![
+            // Face Superior (Vermelha)
+            Vertex {
+                position: [1.0, 1.0, -1.0],
+                color: [1.0, 0.0, 0.0, 1.0],
+            },
+            Vertex {
+                position: [-1.0, 1.0, -1.0],
+                color: [1.0, 0.0, 0.0, 1.0],
+            },
+            Vertex {
+                position: [-1.0, 1.0, 1.0],
+                color: [1.0, 0.0, 0.0, 1.0],
+            },
+            Vertex {
+                position: [1.0, 1.0, -1.0],
+                color: [1.0, 0.0, 0.0, 1.0],
+            },
+            Vertex {
+                position: [-1.0, 1.0, 1.0],
+                color: [1.0, 0.0, 0.0, 1.0],
+            },
+            Vertex {
+                position: [1.0, 1.0, 1.0],
+                color: [1.0, 0.0, 0.0, 1.0],
+            },
+            // Face Frontal (Verde)
+            Vertex {
+                position: [-1.0, -1.0, 1.0],
+                color: [0.0, 1.0, 0.0, 1.0],
+            },
+            Vertex {
+                position: [1.0, 1.0, 1.0],
+                color: [0.0, 1.0, 0.0, 1.0],
+            },
+            Vertex {
+                position: [-1.0, 1.0, 1.0],
+                color: [0.0, 1.0, 0.0, 1.0],
+            },
+            Vertex {
+                position: [-1.0, -1.0, 1.0],
+                color: [0.0, 1.0, 0.0, 1.0],
+            },
+            Vertex {
+                position: [1.0, -1.0, 1.0],
+                color: [0.0, 1.0, 0.0, 1.0],
+            },
+            Vertex {
+                position: [1.0, 1.0, 1.0],
+                color: [0.0, 1.0, 0.0, 1.0],
+            },
+            // Face Esquerda (Azul)
+            Vertex {
+                position: [-1.0, -1.0, 1.0],
+                color: [0.0, 0.0, 1.0, 1.0],
+            },
+            Vertex {
+                position: [-1.0, 1.0, 1.0],
+                color: [0.0, 0.0, 1.0, 1.0],
+            },
+            Vertex {
+                position: [-1.0, 1.0, -1.0],
+                color: [0.0, 0.0, 1.0, 1.0],
+            },
+            Vertex {
+                position: [-1.0, -1.0, 1.0],
+                color: [0.0, 0.0, 1.0, 1.0],
+            },
+            Vertex {
+                position: [-1.0, 1.0, -1.0],
+                color: [0.0, 0.0, 1.0, 1.0],
+            },
+            Vertex {
+                position: [-1.0, -1.0, -1.0],
+                color: [0.0, 0.0, 1.0, 1.0],
+            },
+            // Face Inferior (Amarela)
+            Vertex {
+                position: [-1.0, -1.0, -1.0],
+                color: [1.0, 1.0, 0.0, 1.0],
+            },
+            Vertex {
+                position: [1.0, -1.0, -1.0],
+                color: [1.0, 1.0, 0.0, 1.0],
+            },
+            Vertex {
+                position: [1.0, -1.0, 1.0],
+                color: [1.0, 1.0, 0.0, 1.0],
+            },
+            Vertex {
+                position: [-1.0, -1.0, -1.0],
+                color: [1.0, 1.0, 0.0, 1.0],
+            },
+            Vertex {
+                position: [1.0, -1.0, 1.0],
+                color: [1.0, 1.0, 0.0, 1.0],
+            },
+            Vertex {
+                position: [-1.0, -1.0, 1.0],
+                color: [1.0, 1.0, 0.0, 1.0],
+            },
+            // Face Direita (Magenta)
+            Vertex {
+                position: [1.0, -1.0, -1.0],
+                color: [1.0, 0.0, 1.0, 1.0],
+            },
+            Vertex {
+                position: [1.0, 1.0, -1.0],
+                color: [1.0, 0.0, 1.0, 1.0],
+            },
+            Vertex {
+                position: [1.0, 1.0, 1.0],
+                color: [1.0, 0.0, 1.0, 1.0],
+            },
+            Vertex {
+                position: [1.0, -1.0, -1.0],
+                color: [1.0, 0.0, 1.0, 1.0],
+            },
+            Vertex {
+                position: [1.0, 1.0, 1.0],
+                color: [1.0, 0.0, 1.0, 1.0],
+            },
+            Vertex {
+                position: [1.0, -1.0, 1.0],
+                color: [1.0, 0.0, 1.0, 1.0],
+            },
+            // Face Traseira (Ciano)
+            Vertex {
+                position: [-1.0, -1.0, -1.0],
+                color: [0.0, 1.0, 1.0, 1.0],
+            },
+            Vertex {
+                position: [-1.0, 1.0, -1.0],
+                color: [0.0, 1.0, 1.0, 1.0],
+            },
+            Vertex {
+                position: [1.0, 1.0, -1.0],
+                color: [0.0, 1.0, 1.0, 1.0],
+            },
+            Vertex {
+                position: [-1.0, -1.0, -1.0],
+                color: [0.0, 1.0, 1.0, 1.0],
+            },
+            Vertex {
+                position: [1.0, 1.0, -1.0],
+                color: [0.0, 1.0, 1.0, 1.0],
+            },
+            Vertex {
+                position: [1.0, -1.0, -1.0],
+                color: [0.0, 1.0, 1.0, 1.0],
+            },
+        ]);
+
+        let obj = objects::Object::new(
+            Properties {
+                position: Vector3::zeros(),
+                velocity: Vector3::zeros(),
+                acceleration: Vector3::zeros(),
+
+                rotation: Vector3::zeros(),
+                angular_velocity: Vector3::new(20.0_f64.to_radians(), 15.0_f64.to_radians(), 0.0),
+                angular_acceleration: Vector3::zeros(),
+
+                size: 1.0,
+            },
+            mesh,
+        );
+
+        game.scene.put_obj_in_scene(obj);
+    }
+
+    pub fn loop_game(mut self) {
+        let fixed_dt = Duration::from_secs_f64(1.0 / 60.0);
+        let max_frame_time = Duration::from_millis(250);
+
+        let mut previous_time = Instant::now();
+        let mut accumulator = Duration::ZERO;
+
+        let _ = self.event_loop.run(move |ev, window_target| {
+            match ev {
+                Event::WindowEvent { event, .. } => match event {
+                    WindowEvent::CloseRequested => window_target.exit(),
+                    WindowEvent::RedrawRequested => {
+                        self.graphics_engine.tick();
+                    }
+                    WindowEvent::Resized(new_size) => {
+                        let mut game = self.game.borrow_mut();
+                        game.camera.resize([new_size.width, new_size.height]);
+                        game.scene.resize([new_size.width, new_size.height]);
+                    }
+                    WindowEvent::MouseInput {
+                        state: ElementState::Pressed,
+                        button: MouseButton::Left,
+                        ..
+                    } => {
+                        if !self.cursor_locked {
+                            let _ = self
+                                .window
+                                .set_cursor_grab(CursorGrabMode::Locked)
+                                .or_else(|_| self.window.set_cursor_grab(CursorGrabMode::Confined));
+                            self.window.set_cursor_visible(false);
+                            self.cursor_locked = true;
+                        }
+                    }
+                    _ => (),
+                },
+                Event::DeviceEvent {
+                    event: DeviceEvent::MouseMotion { delta: (dx, dy) },
+                    ..
+                } => {
+                    if self.cursor_locked {
+                        let mut game = self.game.borrow_mut();
+                        game.camera
+                            .rotate((-dx as f32) * 0.002_f32, (-dy as f32) * 0.002_f32);
+                    }
+                }
+                Event::AboutToWait => {
+                    let current_time = Instant::now();
+                    let mut frame_time = current_time - previous_time;
+                    previous_time = current_time;
+
+                    if frame_time > max_frame_time {
+                        frame_time = max_frame_time;
+                    }
+
+                    accumulator += frame_time;
+
+                    while accumulator >= fixed_dt {
+                        self.physics_engine.update(fixed_dt.as_secs_f64());
+                        accumulator -= fixed_dt;
+                    }
+
+                    self.window.request_redraw();
+                }
+                _ => (),
+            };
+        });
+    }
+}
+
+=== ./src/main.rs ===
+mod core;
+
+fn main() {
+    let mut app = core::App::new();
+    app.init();
+    app.loop_game();
+}
+
