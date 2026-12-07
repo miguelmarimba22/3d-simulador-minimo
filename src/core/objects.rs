@@ -18,7 +18,7 @@ pub struct Properties {
     pub angular_velocity: Vector3<f64>,
     pub angular_acceleration: Vector3<f64>,
 
-    pub size: f64
+    pub size: f64,
 }
 
 impl Default for Properties {
@@ -36,9 +36,7 @@ impl Default for Properties {
 }
 
 pub struct Mesh {
-    pub vertices: Vec<Vertex>,
-    pub vertex_buffer: Option<VertexBuffer<Vertex>>,
-    pub indices: Option<NoIndices>,
+    vertices: Vec<Vertex>,
 }
 
 pub struct Camera {
@@ -51,7 +49,7 @@ pub struct Camera {
     pub properties: Properties,
 }
 
-impl Camera {   
+impl Camera {
     pub fn new(prop: Properties) -> Self {
         Self {
             yaw: 0.0,
@@ -68,8 +66,9 @@ impl Camera {
         Vector3::new(
             -self.yaw.sin() * self.pitch.cos(),
             self.pitch.sin(),
-            -self.yaw.cos() * self.pitch.cos()
-        ).normalize()
+            -self.yaw.cos() * self.pitch.cos(),
+        )
+        .normalize()
     }
 
     pub fn right(&self) -> Vector3<f32> {
@@ -88,8 +87,9 @@ impl Camera {
         Isometry3::look_at_rh(
             &Point3::from(self.properties.position.cast::<f32>()),
             &Point3::from(target),
-            &Vector3::y()
-        ).to_homogeneous()
+            &Vector3::y(),
+        )
+        .to_homogeneous()
     }
 
     pub fn calculate_projmatrix(&self) -> Matrix4<f32> {
@@ -110,25 +110,15 @@ impl Mesh {
     pub fn new(vertices: Vec<Vertex>) -> Self {
         Self {
             vertices: vertices,
-            vertex_buffer: None,
-            indices: None,
         }
     }
 
-    pub fn create_vertexbuffer(
-        &mut self,
-        display: &Arc<glium::backend::glutin::Display<WindowSurface>>,
-    ) {
-        if self.vertex_buffer.is_none() {
-            self.vertex_buffer =
-                Some(glium::VertexBuffer::new(&*display.as_ref(), &self.vertices).unwrap());
-        }
+    pub fn return_vertices(&self) -> &Vec<Vertex>{
+        &self.vertices
+    }
 
-        if self.indices.is_none() {
-            self.indices = Some(glium::index::NoIndices(
-                glium::index::PrimitiveType::TrianglesList,
-            ));
-        }
+    pub fn return_vertices_mut(&mut self) -> &mut Vec<Vertex>{
+        &mut self.vertices
     }
 }
 
@@ -138,6 +128,16 @@ impl Object {
     }
 
     pub fn calculate_modelmatrix(&self) -> Matrix4<f32> {
-        Similarity3::new(self.properties.position.cast::<f32>(), UnitQuaternion::from_euler_angles(self.properties.rotation.x as f32, self.properties.rotation.y as f32, self.properties.rotation.z as f32).scaled_axis(), self.properties.size as f32).to_homogeneous()
+        Similarity3::new(
+            self.properties.position.cast::<f32>(),
+            UnitQuaternion::from_euler_angles(
+                self.properties.rotation.x as f32,
+                self.properties.rotation.y as f32,
+                self.properties.rotation.z as f32,
+            )
+            .scaled_axis(),
+            self.properties.size as f32,
+        )
+        .to_homogeneous()
     }
 }

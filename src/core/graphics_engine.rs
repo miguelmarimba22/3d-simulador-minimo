@@ -1,5 +1,5 @@
 use glium::{
-    Program, Surface, glutin::surface::WindowSurface, implement_vertex, winit::window::Window,
+    Program, Surface, VertexBuffer, glutin::surface::WindowSurface, implement_vertex, index::NoIndices, winit::window::Window,
 };
 
 use crate::core::{Game, objects::*};
@@ -16,6 +16,8 @@ pub struct GraphicsEngine {
     game: Rc<RefCell<Game>>,
     window: Arc<Window>,
     display: Arc<glium::backend::glutin::Display<WindowSurface>>,
+    vertex_buffer: Option<VertexBuffer<Vertex>>,
+    indices: Option<NoIndices>,
     program: Option<Program>,
 }
 
@@ -29,6 +31,8 @@ impl GraphicsEngine {
             game,
             window: window,
             display: display,
+            vertex_buffer: None,
+            indices: None,
             program: None,
         }
     }
@@ -45,7 +49,7 @@ impl GraphicsEngine {
         );
     }
 
-    pub fn tick(&self) {
+    pub fn tick(&mut self) {
         let mut target = self.display.draw();
         target.clear_color_and_depth((0.0, 0.0, 0.0, 1.0), 1.0);
 
@@ -62,11 +66,12 @@ impl GraphicsEngine {
                     proj: proj_mat
                 };
 
-                if obj.mesh.vertex_buffer.is_none() {
-                    obj.mesh.create_vertexbuffer(&self.display);
+                if self.vertex_buffer.is_none() {
+                    self.vertex_buffer = Some(glium::VertexBuffer::new(&*self.display, obj.mesh.return_vertices()).unwrap());
+                    self.indices = Some(glium::index::NoIndices(glium::index::PrimitiveType::TrianglesList));
                 }
 
-                if let (Some(vb), Some(idx)) = (&obj.mesh.vertex_buffer, &obj.mesh.indices) {
+                if let (Some(vb), Some(idx)) = (&self.vertex_buffer, &self.indices) {
                     let params = glium::DrawParameters {
                         depth: glium::Depth {
                             test: glium::draw_parameters::DepthTest::IfLess,
