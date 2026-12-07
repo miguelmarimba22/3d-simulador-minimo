@@ -49,7 +49,7 @@ impl Game {
     fn new() -> Self {
         Self {
             camera: Camera::new(Properties {
-                position: Vector3::new(0.0, 0.0, 5.0),
+                position: Vector3::new(0.0, 0.0, 3.0),
                 velocity: Vector3::zeros(),
                 acceleration: Vector3::zeros(),
 
@@ -284,7 +284,7 @@ impl App {
                 angular_velocity: Vector3::new(20.0_f64.to_radians(), 15.0_f64.to_radians(), 0.0),
                 angular_acceleration: Vector3::zeros(),
 
-                size: 1.0,
+                size: 0.5,
             },
             mesh,
         );

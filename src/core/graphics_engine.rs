@@ -4,11 +4,7 @@ use glium::{
 
 use crate::core::{Game, objects::*};
 
-use std::{
-    cell::RefCell,
-    rc::Rc,
-    sync::Arc,
-};
+use std::{cell::RefCell, rc::Rc, sync::Arc};
 
 implement_vertex!(Vertex, position, color);
 
@@ -77,6 +73,7 @@ impl GraphicsEngine {
                             write: true,
                             ..Default::default()
                         },
+                        backface_culling: glium::BackfaceCullingMode::CullClockwise,
                         ..Default::default()
                     };
                     target.draw(vb, idx, prog, &uniforms, &params).unwrap();
