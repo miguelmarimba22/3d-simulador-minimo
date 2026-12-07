@@ -1,6 +1,7 @@
 pub mod graphics_engine;
 pub mod physics_engine;
 pub mod objects;
+pub mod eventbus;
 
 use std::{
     cell::RefCell,
