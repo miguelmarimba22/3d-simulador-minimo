@@ -36,7 +36,6 @@ use crate::core::{
 pub struct App {
     eventbus: Rc<RefCell<EventBus>>,
     game: Rc<RefCell<Game>>,
-    cursor_locked: bool,
     event_loop: EventLoop<()>,
     window: Arc<Window>,
     display: Arc<glium::backend::glutin::Display<WindowSurface>>,
@@ -64,7 +63,7 @@ impl Game {
 
                 rotation: Vector3::zeros(),
                 angular_velocity: Vector3::zeros(),
-                angular_acceleration: Vector3::new(1.0, 1.0, 0.0),
+                angular_acceleration: Vector3::zeros(),
 
                 size: 1.0,
             }),
@@ -117,7 +116,6 @@ impl App {
         Self {
             eventbus,
             game,
-            cursor_locked: false,
             event_loop,
             window: arc_w,
             display: arc_d,
@@ -424,12 +422,28 @@ impl App {
                 angular_velocity: Vector3::new(20.0_f64.to_radians(), 15.0_f64.to_radians(), 0.0),
                 angular_acceleration: Vector3::zeros(),
 
-                size: 0.5,
+                size: 1.0,
             },
-            mesh,
+            mesh.clone(),
+        );
+
+        let obj2 = objects::Object::new(
+            Properties {
+                position: Vector3::new(3.0, 0.0, 0.0),
+                velocity: Vector3::zeros(),
+                acceleration: Vector3::zeros(),
+
+                rotation: Vector3::zeros(),
+                angular_velocity: Vector3::new(20.0_f64.to_radians(), 15.0_f64.to_radians(), 0.0),
+                angular_acceleration: Vector3::zeros(),
+
+                size: 1.0,
+            },
+            mesh.clone(),
         );
 
         game.borrow_mut().scene.put_obj_in_scene(obj);
+        game.borrow_mut().scene.put_obj_in_scene(obj2);
     }
 
     pub fn loop_game(mut self) {
@@ -439,60 +453,60 @@ impl App {
         let mut previous_time = Instant::now();
         let mut accumulator = Duration::ZERO;
 
-        let mut eventbus = self.eventbus.borrow_mut();
-
         let _ = self.event_loop.run(move |ev, window_target| {
             match ev {
-                Event::WindowEvent { event, .. } => match event {
-                    WindowEvent::CloseRequested => window_target.exit(),
-                    WindowEvent::RedrawRequested => {
-                        self.graphics_engine.tick();
-                    }
-                    WindowEvent::Resized(new_size) => {
-                        eventbus.dispatch(WindowResizeEvent {
-                            new_size: [
-                                self.window.inner_size().width,
-                                self.window.inner_size().height,
-                            ],
-                        });
-                    }
-                    WindowEvent::MouseInput { state, button, .. } => {
-                        eventbus.dispatch(MouseEvent {
-                            state: Some(state),
-                            button: Some(button),
+                Event::WindowEvent { event, .. } => {
+                    match event {
+                        WindowEvent::CloseRequested => window_target.exit(),
+                        WindowEvent::RedrawRequested => {
+                            self.graphics_engine.tick();
+                        }
+                        WindowEvent::Resized(_new_size) => {
+                            self.eventbus.borrow_mut().dispatch(WindowResizeEvent {
+                                new_size: [
+                                    self.window.inner_size().width,
+                                    self.window.inner_size().height,
+                                ],
+                            });
+                        }
+                        WindowEvent::MouseInput { state, button, .. } => {
+                            self.eventbus.borrow_mut().publish(MouseEvent {
+                                state: Some(state),
+                                button: Some(button),
 
-                            delta: [0.0, 0.0],
-                        });
-                    }
-                    WindowEvent::KeyboardInput {
-                        event:
-                            KeyEvent {
+                                delta: [0.0, 0.0],
+                            });
+                        }
+                        WindowEvent::KeyboardInput {
+                            event:
+                                KeyEvent {
+                                    physical_key,
+                                    logical_key,
+                                    text,
+                                    location,
+                                    state,
+                                    repeat,
+                                    ..
+                                },
+                            ..
+                        } => {
+                            self.eventbus.borrow_mut().publish(events::KeyboardEvent {
                                 physical_key,
                                 logical_key,
-                                text,
-                                location,
                                 state,
+                                text,
                                 repeat,
-                                ..
-                            },
-                        ..
-                    } => {
-                        eventbus.dispatch(events::KeyboardEvent {
-                            physical_key,
-                            logical_key,
-                            state,
-                            text,
-                            repeat,
-                            location,
-                        });
+                                location,
+                            });
+                        }
+                        _ => (),
                     }
-                    _ => (),
-                },
+                }
                 Event::DeviceEvent {
                     event: DeviceEvent::MouseMotion { delta: (dx, dy) },
                     ..
                 } => {
-                    eventbus.dispatch(MouseEvent {
+                    self.eventbus.borrow_mut().publish(MouseEvent {
                         state: None,
                         button: None,
 
@@ -500,7 +514,7 @@ impl App {
                     });
                 }
                 Event::AboutToWait => {
-                    eventbus.process();
+                    self.eventbus.borrow_mut().process();
                     let current_time = Instant::now();
                     let mut frame_time = current_time - previous_time;
                     previous_time = current_time;

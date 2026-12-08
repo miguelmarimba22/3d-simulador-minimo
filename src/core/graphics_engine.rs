@@ -31,8 +31,8 @@ impl GraphicsEngine {
         Self {
             eventbus,
             game,
-            window: window,
-            display: display,
+            window,
+            display,
             vertex_buffer: None,
             indices: None,
             program: None,
@@ -69,7 +69,7 @@ impl GraphicsEngine {
                 };
 
                 if self.vertex_buffer.is_none() {
-                    self.vertex_buffer = Some(glium::VertexBuffer::new(&*self.display, obj.mesh.return_vertices()).unwrap());
+                    self.vertex_buffer = Some(glium::VertexBuffer::new(&*self.display, obj.mesh.borrow_mut().return_vertices()).unwrap());
                     self.indices = Some(glium::index::NoIndices(glium::index::PrimitiveType::TrianglesList));
                 }
 
@@ -80,14 +80,12 @@ impl GraphicsEngine {
                             write: true,
                             ..Default::default()
                         },
-                        backface_culling: glium::BackfaceCullingMode::CullClockwise,
                         ..Default::default()
                     };
                     target.draw(vb, idx, prog, &uniforms, &params).unwrap();
                 }
             }
         }
-
         target.finish().unwrap();
     }
 }

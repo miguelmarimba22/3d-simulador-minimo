@@ -1,3 +1,5 @@
+use std::{cell::RefCell, rc::Rc};
+
 use nalgebra::*;
 
 #[derive(Copy, Clone)]
@@ -32,6 +34,7 @@ impl Default for Properties {
     }
 }
 
+#[derive(Clone)]
 pub struct Mesh {
     vertices: Vec<Vertex>,
 }
@@ -63,7 +66,7 @@ impl Camera {
         )
         .normalize()
     }
-    
+
     pub fn up(&self) -> Vector3<f32> {
         let forward = Unit::new_normalize(self.forward());
         let roll_angle = self.properties.rotation[2] as f32;
@@ -103,12 +106,12 @@ impl Camera {
 
 pub struct Object {
     pub properties: Properties,
-    pub mesh: Mesh,
+    pub mesh: Rc<RefCell<Mesh>>,
 }
 
 impl Mesh {
-    pub fn new(vertices: Vec<Vertex>) -> Self {
-        Self { vertices: vertices }
+    pub fn new(vertices: Vec<Vertex>) -> Rc<RefCell<Self>> {
+        Rc::new(RefCell::new(Self { vertices: vertices }))
     }
 
     pub fn return_vertices(&self) -> &Vec<Vertex> {
@@ -117,7 +120,7 @@ impl Mesh {
 }
 
 impl Object {
-    pub fn new(properties: Properties, mesh: Mesh) -> Box<Self> {
+    pub fn new(properties: Properties, mesh: Rc<RefCell<Mesh>>) -> Box<Self> {
         Box::new(Self { properties, mesh })
     }
 
