@@ -55,8 +55,9 @@ impl InputSystem {
                     } else if (e.state, e.button) == (None, None) {
                         if *locked {
                             _game.camera.rotate(
-                                (-e.delta[0] as f32) * 0.002_f32,
-                                (-e.delta[1] as f32) * 0.002_f32,
+                                (-e.delta[0]) * 0.002_f64,
+                                (-e.delta[1]) * 0.002_f64,
+                                0.0
                             );
                         }
                     }

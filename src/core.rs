@@ -13,8 +13,12 @@ use std::{
 };
 
 use glium::{
-    glutin::surface::WindowSurface, winit::{
-        self, event::{DeviceEvent, ElementState, Event, KeyEvent, MouseButton, WindowEvent}, event_loop::EventLoop, window::{CursorGrabMode, Window},
+    glutin::surface::WindowSurface,
+    winit::{
+        self,
+        event::{DeviceEvent, Event, KeyEvent, WindowEvent},
+        event_loop::EventLoop,
+        window::Window,
     },
 };
 
@@ -60,7 +64,7 @@ impl Game {
 
                 rotation: Vector3::zeros(),
                 angular_velocity: Vector3::zeros(),
-                angular_acceleration: Vector3::zeros(),
+                angular_acceleration: Vector3::new(1.0, 1.0, 0.0),
 
                 size: 1.0,
             }),
@@ -148,149 +152,265 @@ impl App {
         self.input_system.init();
 
         let mesh = Mesh::new(vec![
+            // Face 1
             Vertex {
-                position: [1.0, 1.0, -1.0],
+                position: [-0.525731, 0.850651, 0.000000],
                 color: [1.0, 0.0, 0.0, 1.0],
             },
             Vertex {
-                position: [-1.0, 1.0, -1.0],
+                position: [-0.850651, 0.000000, 0.525731],
                 color: [1.0, 0.0, 0.0, 1.0],
             },
             Vertex {
-                position: [-1.0, 1.0, 1.0],
+                position: [0.000000, 0.525731, 0.850651],
                 color: [1.0, 0.0, 0.0, 1.0],
             },
+            // Face 2
             Vertex {
-                position: [1.0, 1.0, -1.0],
-                color: [1.0, 0.0, 0.0, 1.0],
-            },
-            Vertex {
-                position: [-1.0, 1.0, 1.0],
-                color: [1.0, 0.0, 0.0, 1.0],
-            },
-            Vertex {
-                position: [1.0, 1.0, 1.0],
-                color: [1.0, 0.0, 0.0, 1.0],
-            },
-            Vertex {
-                position: [-1.0, -1.0, 1.0],
+                position: [-0.525731, 0.850651, 0.000000],
                 color: [0.0, 1.0, 0.0, 1.0],
             },
             Vertex {
-                position: [1.0, 1.0, 1.0],
+                position: [0.000000, 0.525731, 0.850651],
                 color: [0.0, 1.0, 0.0, 1.0],
             },
             Vertex {
-                position: [-1.0, 1.0, 1.0],
+                position: [0.525731, 0.850651, 0.000000],
                 color: [0.0, 1.0, 0.0, 1.0],
             },
+            // Face 3
             Vertex {
-                position: [-1.0, -1.0, 1.0],
-                color: [0.0, 1.0, 0.0, 1.0],
-            },
-            Vertex {
-                position: [1.0, -1.0, 1.0],
-                color: [0.0, 1.0, 0.0, 1.0],
-            },
-            Vertex {
-                position: [1.0, 1.0, 1.0],
-                color: [0.0, 1.0, 0.0, 1.0],
-            },
-            Vertex {
-                position: [-1.0, -1.0, 1.0],
+                position: [-0.525731, 0.850651, 0.000000],
                 color: [0.0, 0.0, 1.0, 1.0],
             },
             Vertex {
-                position: [-1.0, 1.0, 1.0],
+                position: [0.525731, 0.850651, 0.000000],
                 color: [0.0, 0.0, 1.0, 1.0],
             },
             Vertex {
-                position: [-1.0, 1.0, -1.0],
+                position: [0.000000, 0.525731, -0.850651],
                 color: [0.0, 0.0, 1.0, 1.0],
             },
+            // Face 4
             Vertex {
-                position: [-1.0, -1.0, 1.0],
-                color: [0.0, 0.0, 1.0, 1.0],
-            },
-            Vertex {
-                position: [-1.0, 1.0, -1.0],
-                color: [0.0, 0.0, 1.0, 1.0],
-            },
-            Vertex {
-                position: [-1.0, -1.0, -1.0],
-                color: [0.0, 0.0, 1.0, 1.0],
-            },
-            Vertex {
-                position: [-1.0, -1.0, -1.0],
+                position: [-0.525731, 0.850651, 0.000000],
                 color: [1.0, 1.0, 0.0, 1.0],
             },
             Vertex {
-                position: [1.0, -1.0, -1.0],
+                position: [0.000000, 0.525731, -0.850651],
                 color: [1.0, 1.0, 0.0, 1.0],
             },
             Vertex {
-                position: [1.0, -1.0, 1.0],
+                position: [-0.850651, 0.000000, -0.525731],
                 color: [1.0, 1.0, 0.0, 1.0],
             },
+            // Face 5
             Vertex {
-                position: [-1.0, -1.0, -1.0],
-                color: [1.0, 1.0, 0.0, 1.0],
-            },
-            Vertex {
-                position: [1.0, -1.0, 1.0],
-                color: [1.0, 1.0, 0.0, 1.0],
-            },
-            Vertex {
-                position: [-1.0, -1.0, 1.0],
-                color: [1.0, 1.0, 0.0, 1.0],
-            },
-            Vertex {
-                position: [1.0, -1.0, -1.0],
+                position: [-0.525731, 0.850651, 0.000000],
                 color: [1.0, 0.0, 1.0, 1.0],
             },
             Vertex {
-                position: [1.0, 1.0, -1.0],
+                position: [-0.850651, 0.000000, -0.525731],
                 color: [1.0, 0.0, 1.0, 1.0],
             },
             Vertex {
-                position: [1.0, 1.0, 1.0],
+                position: [-0.850651, 0.000000, 0.525731],
                 color: [1.0, 0.0, 1.0, 1.0],
             },
+            // Face 6
             Vertex {
-                position: [1.0, -1.0, -1.0],
-                color: [1.0, 0.0, 1.0, 1.0],
-            },
-            Vertex {
-                position: [1.0, 1.0, 1.0],
-                color: [1.0, 0.0, 1.0, 1.0],
-            },
-            Vertex {
-                position: [1.0, -1.0, 1.0],
-                color: [1.0, 0.0, 1.0, 1.0],
-            },
-            Vertex {
-                position: [-1.0, -1.0, -1.0],
+                position: [0.525731, 0.850651, 0.000000],
                 color: [0.0, 1.0, 1.0, 1.0],
             },
             Vertex {
-                position: [-1.0, 1.0, -1.0],
+                position: [0.000000, 0.525731, 0.850651],
                 color: [0.0, 1.0, 1.0, 1.0],
             },
             Vertex {
-                position: [1.0, 1.0, -1.0],
+                position: [0.850651, 0.000000, 0.525731],
                 color: [0.0, 1.0, 1.0, 1.0],
             },
+            // Face 7
             Vertex {
-                position: [-1.0, -1.0, -1.0],
-                color: [0.0, 1.0, 1.0, 1.0],
+                position: [0.000000, 0.525731, 0.850651],
+                color: [1.0, 0.5, 0.0, 1.0],
             },
             Vertex {
-                position: [1.0, 1.0, -1.0],
-                color: [0.0, 1.0, 1.0, 1.0],
+                position: [-0.850651, 0.000000, 0.525731],
+                color: [1.0, 0.5, 0.0, 1.0],
             },
             Vertex {
-                position: [1.0, -1.0, -1.0],
-                color: [0.0, 1.0, 1.0, 1.0],
+                position: [0.000000, -0.525731, 0.850651],
+                color: [1.0, 0.5, 0.0, 1.0],
+            },
+            // Face 8
+            Vertex {
+                position: [-0.850651, 0.000000, 0.525731],
+                color: [0.5, 0.0, 1.0, 1.0],
+            },
+            Vertex {
+                position: [-0.850651, 0.000000, -0.525731],
+                color: [0.5, 0.0, 1.0, 1.0],
+            },
+            Vertex {
+                position: [-0.525731, -0.850651, 0.000000],
+                color: [0.5, 0.0, 1.0, 1.0],
+            },
+            // Face 9
+            Vertex {
+                position: [-0.850651, 0.000000, -0.525731],
+                color: [0.0, 0.5, 1.0, 1.0],
+            },
+            Vertex {
+                position: [0.000000, 0.525731, -0.850651],
+                color: [0.0, 0.5, 1.0, 1.0],
+            },
+            Vertex {
+                position: [0.000000, -0.525731, -0.850651],
+                color: [0.0, 0.5, 1.0, 1.0],
+            },
+            // Face 10
+            Vertex {
+                position: [0.000000, 0.525731, -0.850651],
+                color: [0.5, 1.0, 0.0, 1.0],
+            },
+            Vertex {
+                position: [0.525731, 0.850651, 0.000000],
+                color: [0.5, 1.0, 0.0, 1.0],
+            },
+            Vertex {
+                position: [0.850651, 0.000000, -0.525731],
+                color: [0.5, 1.0, 0.0, 1.0],
+            },
+            // Face 11
+            Vertex {
+                position: [0.525731, -0.850651, 0.000000],
+                color: [1.0, 0.0, 0.5, 1.0],
+            },
+            Vertex {
+                position: [0.850651, 0.000000, 0.525731],
+                color: [1.0, 0.0, 0.5, 1.0],
+            },
+            Vertex {
+                position: [0.000000, -0.525731, 0.850651],
+                color: [1.0, 0.0, 0.5, 1.0],
+            },
+            // Face 12
+            Vertex {
+                position: [0.525731, -0.850651, 0.000000],
+                color: [0.0, 1.0, 0.5, 1.0],
+            },
+            Vertex {
+                position: [0.000000, -0.525731, 0.850651],
+                color: [0.0, 1.0, 0.5, 1.0],
+            },
+            Vertex {
+                position: [-0.525731, -0.850651, 0.000000],
+                color: [0.0, 1.0, 0.5, 1.0],
+            },
+            // Face 13
+            Vertex {
+                position: [0.525731, -0.850651, 0.000000],
+                color: [0.8, 0.2, 0.2, 1.0],
+            },
+            Vertex {
+                position: [-0.525731, -0.850651, 0.000000],
+                color: [0.8, 0.2, 0.2, 1.0],
+            },
+            Vertex {
+                position: [0.000000, -0.525731, -0.850651],
+                color: [0.8, 0.2, 0.2, 1.0],
+            },
+            // Face 14
+            Vertex {
+                position: [0.525731, -0.850651, 0.000000],
+                color: [0.2, 0.8, 0.2, 1.0],
+            },
+            Vertex {
+                position: [0.000000, -0.525731, -0.850651],
+                color: [0.2, 0.8, 0.2, 1.0],
+            },
+            Vertex {
+                position: [0.850651, 0.000000, -0.525731],
+                color: [0.2, 0.8, 0.2, 1.0],
+            },
+            // Face 15
+            Vertex {
+                position: [0.525731, -0.850651, 0.000000],
+                color: [0.2, 0.2, 0.8, 1.0],
+            },
+            Vertex {
+                position: [0.850651, 0.000000, -0.525731],
+                color: [0.2, 0.2, 0.8, 1.0],
+            },
+            Vertex {
+                position: [0.850651, 0.000000, 0.525731],
+                color: [0.2, 0.2, 0.8, 1.0],
+            },
+            // Face 16
+            Vertex {
+                position: [0.000000, -0.525731, 0.850651],
+                color: [0.8, 0.8, 0.2, 1.0],
+            },
+            Vertex {
+                position: [0.850651, 0.000000, 0.525731],
+                color: [0.8, 0.8, 0.2, 1.0],
+            },
+            Vertex {
+                position: [0.000000, 0.525731, 0.850651],
+                color: [0.8, 0.8, 0.2, 1.0],
+            },
+            // Face 17
+            Vertex {
+                position: [-0.525731, -0.850651, 0.000000],
+                color: [0.8, 0.2, 0.8, 1.0],
+            },
+            Vertex {
+                position: [0.000000, -0.525731, 0.850651],
+                color: [0.8, 0.2, 0.8, 1.0],
+            },
+            Vertex {
+                position: [-0.850651, 0.000000, 0.525731],
+                color: [0.8, 0.2, 0.8, 1.0],
+            },
+            // Face 18
+            Vertex {
+                position: [0.000000, -0.525731, -0.850651],
+                color: [0.2, 0.8, 0.8, 1.0],
+            },
+            Vertex {
+                position: [-0.525731, -0.850651, 0.000000],
+                color: [0.2, 0.8, 0.8, 1.0],
+            },
+            Vertex {
+                position: [-0.850651, 0.000000, -0.525731],
+                color: [0.2, 0.8, 0.8, 1.0],
+            },
+            // Face 19
+            Vertex {
+                position: [0.850651, 0.000000, -0.525731],
+                color: [0.9, 0.6, 0.3, 1.0],
+            },
+            Vertex {
+                position: [0.000000, -0.525731, -0.850651],
+                color: [0.9, 0.6, 0.3, 1.0],
+            },
+            Vertex {
+                position: [0.000000, 0.525731, -0.850651],
+                color: [0.9, 0.6, 0.3, 1.0],
+            },
+            // Face 20
+            Vertex {
+                position: [0.850651, 0.000000, 0.525731],
+                color: [0.3, 0.6, 0.9, 1.0],
+            },
+            Vertex {
+                position: [0.850651, 0.000000, -0.525731],
+                color: [0.3, 0.6, 0.9, 1.0],
+            },
+            Vertex {
+                position: [0.525731, 0.850651, 0.000000],
+                color: [0.3, 0.6, 0.9, 1.0],
             },
         ]);
 
@@ -341,26 +461,31 @@ impl App {
                             state: Some(state),
                             button: Some(button),
 
-                            delta: [0.0, 0.0]
+                            delta: [0.0, 0.0],
                         });
                     }
-                    WindowEvent::KeyboardInput { event: KeyEvent {
-                        physical_key,
-                        logical_key,
-                        text,
-                        location,
-                        state,
-                        repeat,..
-                    }, ..} => {
+                    WindowEvent::KeyboardInput {
+                        event:
+                            KeyEvent {
+                                physical_key,
+                                logical_key,
+                                text,
+                                location,
+                                state,
+                                repeat,
+                                ..
+                            },
+                        ..
+                    } => {
                         eventbus.dispatch(events::KeyboardEvent {
                             physical_key,
                             logical_key,
                             state,
                             text,
                             repeat,
-                            location
+                            location,
                         });
-                    }, 
+                    }
                     _ => (),
                 },
                 Event::DeviceEvent {
@@ -371,7 +496,7 @@ impl App {
                         state: None,
                         button: None,
 
-                        delta: [dx, dy]
+                        delta: [dx, dy],
                     });
                 }
                 Event::AboutToWait => {

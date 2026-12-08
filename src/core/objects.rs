@@ -1,6 +1,3 @@
-use std::sync::Arc;
-
-use glium::{VertexBuffer, glutin::surface::WindowSurface, index::NoIndices};
 use nalgebra::*;
 
 #[derive(Copy, Clone)]
@@ -40,8 +37,6 @@ pub struct Mesh {
 }
 
 pub struct Camera {
-    pub yaw: f32,
-    pub pitch: f32,
     pub fov: f32,
     pub aspect: f32,
     pub near: f32,
@@ -52,8 +47,6 @@ pub struct Camera {
 impl Camera {
     pub fn new(prop: Properties) -> Self {
         Self {
-            yaw: 0.0,
-            pitch: 0.0,
             fov: 70.0_f32.to_radians(),
             aspect: 0.0,
             near: 0.1,
@@ -64,32 +57,39 @@ impl Camera {
 
     pub fn forward(&self) -> Vector3<f32> {
         Vector3::new(
-            -self.yaw.sin() * self.pitch.cos(),
-            self.pitch.sin(),
-            -self.yaw.cos() * self.pitch.cos(),
+            -self.properties.rotation[0].sin() as f32 * self.properties.rotation[1].cos() as f32,
+            self.properties.rotation[1].sin() as f32,
+            -self.properties.rotation[0].cos() as f32 * self.properties.rotation[1].cos() as f32,
         )
         .normalize()
     }
+    
+    pub fn up(&self) -> Vector3<f32> {
+        let forward = Unit::new_normalize(self.forward());
+        let roll_angle = self.properties.rotation[2] as f32;
 
-    pub fn right(&self) -> Vector3<f32> {
-        self.forward().cross(&Vector3::y()).normalize()
+        let roll_quat = UnitQuaternion::from_axis_angle(&forward, roll_angle);
+        (roll_quat * Vector3::y()).normalize()
     }
 
-    pub fn rotate(&mut self, delta_yaw: f32, delta_pitch: f32) {
-        let max_pitch = 89.0_f32.to_radians();
+    pub fn right(&self) -> Vector3<f32> {
+        self.forward().cross(&self.up()).normalize()
+    }
 
-        self.yaw += delta_yaw;
-        self.pitch = (self.pitch + delta_pitch).clamp(-max_pitch, max_pitch);
+    pub fn rotate(&mut self, delta_yaw: f64, delta_pitch: f64, delta_roll: f64) {
+        let max_pitch = 89.0_f64.to_radians();
+
+        self.properties.rotation[0] += delta_yaw;
+        self.properties.rotation[1] =
+            (self.properties.rotation[1] + delta_pitch).clamp(-max_pitch, max_pitch);
+        self.properties.rotation[2] += delta_roll;
     }
 
     pub fn calculate_view_matrix(&self) -> Matrix4<f32> {
-        let target = self.properties.position.cast::<f32>() + self.forward();
-        Isometry3::look_at_rh(
-            &Point3::from(self.properties.position.cast::<f32>()),
-            &Point3::from(target),
-            &Vector3::y(),
-        )
-        .to_homogeneous()
+        let pos = Point3::from(self.properties.position.cast::<f32>());
+        let target = pos + self.forward();
+
+        Isometry3::look_at_rh(&pos, &target, &self.up()).to_homogeneous()
     }
 
     pub fn calculate_projmatrix(&self) -> Matrix4<f32> {
@@ -108,17 +108,11 @@ pub struct Object {
 
 impl Mesh {
     pub fn new(vertices: Vec<Vertex>) -> Self {
-        Self {
-            vertices: vertices,
-        }
+        Self { vertices: vertices }
     }
 
-    pub fn return_vertices(&self) -> &Vec<Vertex>{
+    pub fn return_vertices(&self) -> &Vec<Vertex> {
         &self.vertices
-    }
-
-    pub fn return_vertices_mut(&mut self) -> &mut Vec<Vertex>{
-        &mut self.vertices
     }
 }
 
