@@ -1,4 +1,4 @@
-pub mod eventbus;
+pub mod events;
 pub mod graphics_engine;
 pub mod input_system;
 pub mod objects;
@@ -18,13 +18,13 @@ use glium::{
     },
 };
 
-use eventbus::EventBus;
+use events::EventBus;
 use graphics_engine::GraphicsEngine;
 use nalgebra::Vector3;
 use physics_engine::PhysicsEngine;
 
 use crate::core::{
-    eventbus::{MouseEvent, WindowResizeEvent},
+    events::{MouseEvent, WindowResizeEvent},
     input_system::InputSystem,
     objects::{Camera, Mesh, Properties, Vertex},
 };
@@ -136,7 +136,7 @@ impl App {
                 self.window.inner_size().height,
             ]);
 
-            eventbus.subscribe(move |e: &eventbus::WindowResizeEvent| {
+            eventbus.subscribe(move |e: &events::WindowResizeEvent| {
                 let mut game = game_event.borrow_mut();
                 game.camera.resize([e.new_size[0], e.new_size[1]]);
                 game.scene.resize([e.new_size[0], e.new_size[1]]);
@@ -352,7 +352,7 @@ impl App {
                         state,
                         repeat,..
                     }, ..} => {
-                        eventbus.dispatch(eventbus::KeyboardEvent {
+                        eventbus.dispatch(events::KeyboardEvent {
                             physical_key,
                             logical_key,
                             state,

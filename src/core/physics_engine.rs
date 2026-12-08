@@ -1,6 +1,6 @@
 use std::{cell::RefCell, rc::Rc, sync::{Arc, Mutex}};
 
-use crate::core::{Game, eventbus::EventBus};
+use crate::core::{Game, events::EventBus};
 
 pub struct PhysicsEngine {
     eventbus: Rc<RefCell<EventBus>>,

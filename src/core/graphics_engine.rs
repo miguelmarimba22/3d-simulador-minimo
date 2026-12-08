@@ -2,7 +2,7 @@ use glium::{
     Program, Surface, VertexBuffer, glutin::surface::WindowSurface, implement_vertex, index::NoIndices, winit::window::Window,
 };
 
-use crate::core::{Game, eventbus::EventBus, objects::*};
+use crate::core::{Game, events::EventBus, objects::*};
 
 use std::{cell::RefCell, rc::Rc, sync::Arc};
 

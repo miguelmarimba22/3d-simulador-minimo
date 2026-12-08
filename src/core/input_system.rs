@@ -6,10 +6,10 @@ use glium::winit::{
     window::{CursorGrabMode, Window},
 };
 
-use crate::core::{Game, eventbus};
+use crate::core::{Game, events};
 
 pub struct InputSystem {
-    eventbus: Rc<RefCell<eventbus::EventBus>>,
+    eventbus: Rc<RefCell<events::EventBus>>,
     game: Rc<RefCell<Game>>,
     window: Arc<Window>,
 
@@ -19,7 +19,7 @@ pub struct InputSystem {
 
 impl InputSystem {
     pub fn new(
-        eventbus: Rc<RefCell<eventbus::EventBus>>,
+        eventbus: Rc<RefCell<events::EventBus>>,
         game: Rc<RefCell<Game>>,
         window: Arc<Window>,
     ) -> Self {
@@ -39,7 +39,7 @@ impl InputSystem {
 
             self.eventbus
                 .borrow_mut()
-                .subscribe(move |e: &eventbus::MouseEvent| {
+                .subscribe(move |e: &events::MouseEvent| {
                     let mut _game = game_event.borrow_mut();
                     let mut locked = cursor_locked.borrow_mut();
                     if (e.state, e.button)
@@ -68,7 +68,7 @@ impl InputSystem {
 
             self.eventbus
                 .borrow_mut()
-                .subscribe(move |e: &eventbus::KeyboardEvent| {
+                .subscribe(move |e: &events::KeyboardEvent| {
                     let mut locked = cursor_locked.borrow_mut();
 
                     if e.logical_key == Key::Named(NamedKey::Escape) {
