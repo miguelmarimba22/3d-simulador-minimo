@@ -3,6 +3,9 @@ use std::{
     collections::{HashMap, VecDeque},
 };
 
+use glium::winit::{event::{ElementState, MouseButton}, keyboard::{Key, KeyLocation, PhysicalKey, SmolStr}};
+
+
 pub trait Event: Any + 'static {
     fn as_any(&self) -> &dyn Any;
 }
@@ -15,6 +18,22 @@ impl<T: Any + 'static> Event for T {
 
 pub struct WindowResizeEvent {
     pub new_size: [u32; 2]
+}
+
+pub struct MouseEvent {
+    pub state: Option<ElementState>,
+    pub button: Option<MouseButton>,
+
+    pub delta: [f64; 2]
+}
+
+pub struct KeyboardEvent {
+    pub physical_key: PhysicalKey,
+    pub logical_key: Key,
+    pub state: ElementState,
+    pub text: Option<SmolStr>,
+    pub repeat: bool,
+    pub location: KeyLocation
 }
 
 type Callback = Box<dyn Fn(&dyn Event) + 'static>;
@@ -54,12 +73,18 @@ impl EventBus {
 
     pub fn process(&mut self) {
         while let Some(event) = self.queue.pop_front() {
-            let type_id = (*event).type_id();
+            self.dispatch_dyn(&*event);
+        }
+    }
+    pub fn dispatch<T: Event>(&mut self, event: T) {
+        self.dispatch_dyn(&event);
+    }
 
-            if let Some(callbacks) = self.listeners.get(&type_id) {
-                for callback in callbacks {
-                    callback(&*event);
-                }
+    fn dispatch_dyn(&mut self, event: &dyn Event) {
+        let type_id = event.type_id();
+        if let Some(callbacks) = self.listeners.get(&type_id) {
+            for callback in callbacks {
+                callback(event);
             }
         }
     }

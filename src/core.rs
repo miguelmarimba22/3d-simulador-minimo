@@ -1,5 +1,6 @@
 pub mod eventbus;
 pub mod graphics_engine;
+pub mod input_system;
 pub mod objects;
 pub mod physics_engine;
 
@@ -12,12 +13,8 @@ use std::{
 };
 
 use glium::{
-    glutin::surface::WindowSurface,
-    winit::{
-        self,
-        event::{DeviceEvent, ElementState, Event, MouseButton, WindowEvent},
-        event_loop::EventLoop,
-        window::{CursorGrabMode, Window},
+    glutin::surface::WindowSurface, winit::{
+        self, event::{DeviceEvent, ElementState, Event, KeyEvent, MouseButton, WindowEvent}, event_loop::EventLoop, window::{CursorGrabMode, Window},
     },
 };
 
@@ -27,7 +24,8 @@ use nalgebra::Vector3;
 use physics_engine::PhysicsEngine;
 
 use crate::core::{
-    eventbus::WindowResizeEvent,
+    eventbus::{MouseEvent, WindowResizeEvent},
+    input_system::InputSystem,
     objects::{Camera, Mesh, Properties, Vertex},
 };
 
@@ -40,6 +38,7 @@ pub struct App {
     display: Arc<glium::backend::glutin::Display<WindowSurface>>,
     graphics_engine: graphics_engine::GraphicsEngine,
     physics_engine: physics_engine::PhysicsEngine,
+    input_system: input_system::InputSystem,
 }
 pub struct Game {
     pub camera: Camera,
@@ -109,6 +108,8 @@ impl App {
 
         let physics_engine = PhysicsEngine::new(eventbus.clone(), game.clone());
 
+        let input_system = InputSystem::new(eventbus.clone(), game.clone(), arc_w.clone());
+
         Self {
             eventbus,
             game,
@@ -118,28 +119,33 @@ impl App {
             display: arc_d,
             graphics_engine,
             physics_engine,
+            input_system,
         }
     }
 
     pub fn init(&mut self) {
         let game = Rc::clone(&self.game);
 
-        let mut eventbus = self.eventbus.borrow_mut();
+        {
+            let mut eventbus = self.eventbus.borrow_mut();
 
-        let game_event = Rc::clone(&game);
+            let game_event = Rc::clone(&game);
 
-        self.game.borrow_mut().scene.init([
-            self.window.inner_size().width,
-            self.window.inner_size().height,
-        ]);
+            self.game.borrow_mut().scene.init([
+                self.window.inner_size().width,
+                self.window.inner_size().height,
+            ]);
 
-        eventbus.subscribe(move |e: &eventbus::WindowResizeEvent| {
-            let mut game = game_event.borrow_mut();
-            game.camera.resize([e.new_size[0], e.new_size[1]]);
-            game.scene.resize([e.new_size[0], e.new_size[1]]);
-        });
+            eventbus.subscribe(move |e: &eventbus::WindowResizeEvent| {
+                let mut game = game_event.borrow_mut();
+                game.camera.resize([e.new_size[0], e.new_size[1]]);
+                game.scene.resize([e.new_size[0], e.new_size[1]]);
+            });
+        }
 
         self.graphics_engine.init();
+
+        self.input_system.init();
 
         let mesh = Mesh::new(vec![
             Vertex {
@@ -313,6 +319,8 @@ impl App {
         let mut previous_time = Instant::now();
         let mut accumulator = Duration::ZERO;
 
+        let mut eventbus = self.eventbus.borrow_mut();
+
         let _ = self.event_loop.run(move |ev, window_target| {
             match ev {
                 Event::WindowEvent { event, .. } => match event {
@@ -321,41 +329,53 @@ impl App {
                         self.graphics_engine.tick();
                     }
                     WindowEvent::Resized(new_size) => {
-                        self.eventbus.borrow_mut().publish(WindowResizeEvent {
+                        eventbus.dispatch(WindowResizeEvent {
                             new_size: [
                                 self.window.inner_size().width,
                                 self.window.inner_size().height,
                             ],
                         });
                     }
-                    WindowEvent::MouseInput {
-                        state: ElementState::Pressed,
-                        button: MouseButton::Left,
-                        ..
-                    } => {
-                        if !self.cursor_locked {
-                            let _ = self
-                                .window
-                                .set_cursor_grab(CursorGrabMode::Locked)
-                                .or_else(|_| self.window.set_cursor_grab(CursorGrabMode::Confined));
-                            self.window.set_cursor_visible(false);
-                            self.cursor_locked = true;
-                        }
+                    WindowEvent::MouseInput { state, button, .. } => {
+                        eventbus.dispatch(MouseEvent {
+                            state: Some(state),
+                            button: Some(button),
+
+                            delta: [0.0, 0.0]
+                        });
                     }
+                    WindowEvent::KeyboardInput { event: KeyEvent {
+                        physical_key,
+                        logical_key,
+                        text,
+                        location,
+                        state,
+                        repeat,..
+                    }, ..} => {
+                        eventbus.dispatch(eventbus::KeyboardEvent {
+                            physical_key,
+                            logical_key,
+                            state,
+                            text,
+                            repeat,
+                            location
+                        });
+                    }, 
                     _ => (),
                 },
                 Event::DeviceEvent {
                     event: DeviceEvent::MouseMotion { delta: (dx, dy) },
                     ..
                 } => {
-                    if self.cursor_locked {
-                        let mut game = self.game.borrow_mut();
-                        game.camera
-                            .rotate((-dx as f32) * 0.002_f32, (-dy as f32) * 0.002_f32);
-                    }
+                    eventbus.dispatch(MouseEvent {
+                        state: None,
+                        button: None,
+
+                        delta: [dx, dy]
+                    });
                 }
                 Event::AboutToWait => {
-                    self.eventbus.borrow_mut().process();
+                    eventbus.process();
                     let current_time = Instant::now();
                     let mut frame_time = current_time - previous_time;
                     previous_time = current_time;
